@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 120" role="img" aria-label="SuitLTE-AI — Expert-informed geospatial research prioritisation">
+  <rect x="4" y="12" width="96" height="96" rx="22" fill="#243F52"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M22 83 C 38 73, 56 73, 84 62" stroke="#65917A" stroke-width="6"/>
+    <path d="M22 68 C 38 58, 56 58, 84 47" stroke="#507E98" stroke-width="6"/>
+    <path d="M22 53 C 38 43, 52 43, 68 37" stroke="#DCE7EF" stroke-width="6"/>
+    <path d="M22 96 L84 96 M22 96 L22 30" stroke="#DCE7EF" stroke-width="3" opacity=".35"/>
+  </g>
+  <circle cx="76" cy="36" r="10" fill="#65917A" stroke="#F5F7F9" stroke-width="4"/>
+  <circle cx="76" cy="36" r="3" fill="#F5F7F9"/>
+  <text x="122" y="70" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="54" font-weight="700" letter-spacing="-1.5" fill="#243F52">Suit<tspan fill="#507E98">LTE</tspan><tspan fill="#65917A" font-weight="600">-AI</tspan></text>
+  <text x="124" y="98" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15.5" letter-spacing=".6" fill="#507E98">EXPERT-INFORMED GEOSPATIAL RESEARCH PRIORITISATION</text>
+</svg>
