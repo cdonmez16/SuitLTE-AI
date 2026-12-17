@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SuitLTE-AI — Expert-informed geospatial research prioritisation</title>
+<meta name="description" content="SuitLTE-AI: expert-informed GIS–MCDA, Random Forest surrogate and climate scenario analysis for prioritising long-term field experiments in Europe.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="hdr">
+  <a class="brand" href="#" title="SuitLTE-AI">
+    <img src="assets/icon.svg" alt="" width="30" height="30">
+    <span class="brand-text"><span class="wm">Suit<b>LTE</b><i>-AI</i></span><span class="tag">Expert-informed geospatial research prioritisation · Long-term field experiments in Europe</span></span>
+  </a>
+  <div class="hdr-mid">
+    <div class="seg" id="objSeg" role="tablist" aria-label="Research objective">
+      <button data-obj="Production" class="on" title="Production-oriented research relevance">Production</button>
+      <button data-obj="Degradation" title="Degradation / restoration-oriented research relevance">Degradation</button>
+    </div>
+    <span class="chip" id="cfgChip" title="Current analytical configuration">Reference</span>
+  </div>
+  <div class="hdr-act">
+    <button class="ib" id="btnSave" title="Save analytical configuration (JSON)">Save</button>
+    <button class="ib" id="btnLoad" title="Load a saved configuration">Load</button>
+    <button class="ib" id="btnExport" title="Export map, statistics and configuration">Export</button>
+    <button class="ib" id="btnCredits" title="Data sources, credits and licences">Data &amp; credits</button>
+    <button class="ib ghost" id="btnGuide" title="Contextual guidance on/off" aria-pressed="false">Guide</button>
+    <input type="file" id="fileLoad" accept="application/json" hidden>
+  </div>
+</header>
+
+<nav class="ribbon" id="ribbon" aria-label="Analytical workflow"></nav>
+
+<main class="ws">
+  <section class="mapcol">
+    <div id="map" class="map" aria-label="Map">
+      <canvas id="mapCanvas"></canvas>
+      <div class="map-title" id="mapTitle"></div>
+      <div class="map-ctl">
+        <button id="zIn" title="Zoom in">+</button>
+        <button id="zOut" title="Zoom out">−</button>
+        <button id="zHome" title="Full extent">⌂</button>
+        <button id="tglLTE" title="Show/hide LTE locations" class="on">LTE</button>
+        <button id="tglBdy" title="Show/hide country borders" class="on">◫</button>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="scalebar" id="scalebar"></div>
+      <div class="credit" id="mapCredit"></div>
+      <div class="pop" id="pop" hidden></div>
+      <div class="busy" id="busy" hidden><span class="spin"></span><span id="busyTxt">Loading</span></div>
+    </div>
+    <section class="agent" id="agent">
+      <div class="agent-bar">
+        <button class="agent-tg" id="agentToggle" title="Open/close the research agent" aria-expanded="false">
+          <svg viewBox="0 0 20 20" width="16" height="16"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 11h8M8 8h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <b>GIS Research Agent</b><span class="muted">deterministic command interpreter · no LLM, no external service</span>
+        </button>
+        <form id="agentForm" autocomplete="off"><input id="agentIn" placeholder="e.g. “increase the importance of precipitation”, “compare baseline and SSP5-8.5”, “help”"><button type="submit">Run</button></form>
+      </div>
+      <div class="agent-body" id="agentLog"></div>
+    </section>
+  </section>
+  <aside class="panel" id="panel">
+    <div class="panel-hd"><div><span class="ph-n" id="phNum">1</span><span id="phTitle">Environmental Data</span></div><button class="ib ghost sm" id="panelToggle" title="Collapse panel">⟩</button></div>
+    <div class="panel-bd" id="panelBody"></div>
+  </aside>
+</main>
+
+<footer class="status">
+  <span id="stGrid">Analytical grid · 1 km · EPSG:3035</span>
+  <span id="stCursor">—</span>
+  <span id="stCfg"></span>
+  <span id="stMsg" class="grow"></span>
+  <span>Scientific concept and development: Cenk Dönmez</span>
+</footer>
+
+<div class="modal" id="modal" hidden><div class="modal-card"><button class="ib ghost sm modal-x" id="modalX">✕</button><div id="modalBody"></div></div></div>
+<noscript>SuitLTE-AI requires JavaScript (ES modules) and must be served over http(s).</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
