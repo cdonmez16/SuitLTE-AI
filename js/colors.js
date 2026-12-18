@@ -9,6 +9,11 @@ export const RAMPS = {
   threat: ['#F7F4E3', '#F2DF9A', '#EBB561', '#D9803F', '#B9512F', '#7E2A24'],
   seq: ['#EEF3F6', '#C9DCE7', '#94B9CF', '#5F92B1', '#3D6F8E', '#243F52'],
   diverging: ['#2C5F86', '#6E9DBE', '#B8D2E2', '#F4F2EE', '#EBC1A1', '#CF7E57', '#9C3F2E'],
+  // Research Prioritisation heatmaps (hotspot cells; continuous MCDA values above the threshold)
+  hsProd: ['#B7DA84', '#8DC565', '#62AA4D', '#3C8C3E', '#1F6D32', '#0D4C24', '#06331A'],
+  hsDeg: ['#FDDA63', '#FBB548', '#F58C36', '#E25D2A', '#C23524', '#911B1E', '#5C0E17'],
+  hsInt: ['#9BD9CE', '#62BAC6', '#3D94B9', '#3B6EA8', '#434A93', '#3B2A74', '#26164F'],
+  hsCtx: ['#F3F5F6', '#E3E8EB', '#CDD5DB'],   // context (below threshold): restrained neutral grey, still continuous
 };
 export const CLASS_COLORS = {
   Production: ['#EDEBD3', '#C4DBA4', '#82BB86', '#3F8A72', '#1D4F55'],

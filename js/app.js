@@ -4,13 +4,16 @@ import * as M from './mcda.js';
 import { RAMPS, CLASS_COLORS, TYPE_COLORS, PERSIST_COLORS, TRANSITION_COLORS, rampLUT, rampCSS, rampFor, packHex, NODATA } from './colors.js';
 import { MapView, NODATA_PX } from './map.js';
 import { fmt, esc } from './charts.js';
+import * as HS from './hotspots.js';
 
 export const S = {
   stage: 1, objective: 'Production', scenario: 'Baseline', country: 0, mode: { kind: 'layer', id: 'airt_pre' },
   cfg: {}, ver: { Production: 0, Degradation: 0 }, res: {}, ref: {}, rf: {}, lte: null, types: {}, lteFilter: null,
   selFactor: { Production: 'T', Degradation: 'T' }, sens: {}, visited: new Set([1]), busy: 0, computing: false,
   rfParams: { samples: 20000, trees: 50, minLeaf: 5, maxFeatures: 0.5, maxDepth: 20, folds: 5, blockKm: 100, bins: 64, seed: 7 },
+  hs: HS.defaults(), profiles: null, shSel: { Production: null, Degradation: null },
 };
+export const COPYRIGHT = '© 2026 Cenk Dönmez';
 const listeners = new Set();
 export const onChange = (f) => listeners.add(f);
 export const emit = (what) => listeners.forEach(f => f(what));
@@ -29,6 +32,7 @@ export async function busy(txt, fn) {
 export async function init() {
   map = new MapView(document.getElementById('map'), document.getElementById('mapCanvas'));
   for (const o of M.OBJECTIVES) S.cfg[o] = M.referenceConfig(o);
+  initProfiles();
   for (const r of D.lte.records) { const [gx, gy] = map.g(r.x, r.y); const i = cellAt(Math.floor(gy), Math.floor(gx)); r.ccode = i >= 0 ? D.country[i] : (countryByName(r.country)?.code ?? 0); }
   map.onClick = inspect; map.onHover = hover; map.onView = () => {};
   await showMode({ kind: 'layer', id: 'airt_pre' });
@@ -75,7 +79,49 @@ export function applyPreset(obj, name) {
   if (name === 'equal') for (const f of cfg.factors) if (f.core) f.w = 1;
   cfg.preset = name; cfg._presetLock = true; configChanged(obj, `weights: ${presetName(name)}`); return true;
 }
-export const presetName = (n) => ({ equal: 'Equal weights (reference)', expert_vector: 'Expert weight vector', ahp_row: 'Expert AHP (row convention)', ahp_inverted: 'Expert AHP (inverted convention)', custom: 'Custom' }[n] || n);
+export const presetName = (n) => ({ equal: 'Equal weights (reference)', expert_vector: 'Expert weight vector', ahp_row: 'Expert AHP (row convention)', ahp_inverted: 'Expert AHP (inverted convention)', custom: 'Custom' }[n] || (String(n).startsWith('sh_') ? `Stakeholder profile: ${shLabel(n.slice(3))} (illustrative)` : n));
+
+// ------------------------------------------------------------------ participatory expert review (illustrative stakeholder profiles)
+const SH_KEY = 'suitlte.stakeholderProfiles.v1';
+export const shLabel = (id) => D.sh?.groups.find(g => g.id === id)?.label || id;
+export function shDefaults() { return JSON.parse(JSON.stringify(D.sh?.profiles || { Production: {}, Degradation: {} })); }
+export function initProfiles() {
+  S.profiles = shDefaults();
+  try { const saved = JSON.parse(localStorage.getItem(SH_KEY) || 'null'); if (saved) mergeProfiles(saved); } catch { /* storage unavailable */ }
+}
+export function mergeProfiles(p) {
+  for (const o of M.OBJECTIVES) for (const [g, v] of Object.entries(p?.[o] || {})) if (S.profiles[o]?.[g]) S.profiles[o][g] = { ...S.profiles[o][g], ...v };
+}
+export function saveProfiles() { try { localStorage.setItem(SH_KEY, JSON.stringify(S.profiles)); return true; } catch { return false; } }
+export const profileModified = (o, g) => JSON.stringify(S.profiles[o][g]) !== JSON.stringify(shDefaults()[o][g]);
+export function resetProfile(o, g) { S.profiles[o][g] = shDefaults()[o][g]; if (S.cfg[o].preset === 'sh_' + g) applyStakeholder(o, g); }
+// weights of the core criteria = profile values (1–10); added criteria use explicit user-defined values (0 = not set: held out)
+export function applyStakeholder(o, g) {
+  const P = S.profiles[o][g]; if (!P) return false;
+  for (const f of S.cfg[o].factors) { if (f.core) { f.on = true; f.w = P[f.id] ?? 0; } else if (f.on) f.w = P['+' + f.id] ?? 0; }
+  S.cfg[o].preset = 'sh_' + g; S.cfg[o]._presetLock = true; S.shSel[o] = g;
+  configChanged(o, `stakeholder profile ${shLabel(g)}`); return true;
+}
+export function setProfileValue(o, g, fid, v, core = true) {
+  S.profiles[o][g][core ? fid : '+' + fid] = v;
+  if (S.cfg[o].preset === 'sh_' + g) applyStakeholder(o, g);
+}
+
+// ------------------------------------------------------------------ research prioritisation (hotspots), cached on the current results
+let HS_CACHE = null;
+export function hotspots() {
+  if (!S.res.Production || !S.res.Degradation) return null;
+  const key = JSON.stringify([S.hs.kind, S.hs.focus, S.hs.scen, S.hs.thr, S.hs.basis, S.country]);
+  const same = HS_CACHE && HS_CACHE.key === key && HS_CACHE.P === S.res.Production && HS_CACHE.D === S.res.Degradation;
+  if (same && HS_CACHE.r.lte.bufferKm === S.hs.buffer) return HS_CACHE.r;
+  if (same) {        // only the buffer changed: reuse the hotspot surface, recompute the LTE association
+    const r = { ...HS_CACHE.r, st: { ...HS_CACHE.r.st, buffer: S.hs.buffer } }; r.lte = HS.lteAssoc(r, S.hs.buffer); HS_CACHE.r = r; return r;
+  }
+  const r = HS.compute(S.hs, S.res, countrySel());
+  HS_CACHE = { key, P: S.res.Production, D: S.res.Degradation, r }; return r;
+}
+export const hotspotsStale = () => S.computing || !HS_CACHE || HS_CACHE.P !== S.res.Production || HS_CACHE.D !== S.res.Degradation || M.OBJECTIVES.some(o => (S.res[o].ver ?? 0) !== S.ver[o]);   // results superseded by a pending configuration change
+export function setHotspot(patch) { Object.assign(S.hs, patch); if (S.mode.kind !== 'hotspot') S.mode = { kind: 'hotspot' }; refreshMap(); emit('hotspot'); }
 export function resetReference(obj = null) {
   for (const o of obj ? [obj] : M.OBJECTIVES) { S.cfg[o] = M.referenceConfig(o); S.cfg[o]._presetLock = true; configChanged(o, 'reference reset'); }
 }
@@ -101,7 +147,7 @@ export function setScenario(s) { S.scenario = s; if ('scen' in S.mode) S.mode = 
 export function setStage(n) {
   S.stage = n; S.visited.add(n);
   const o = S.objective;
-  const def = { 1: null, 2: null, 3: { kind: 'class', obj: o, scen: S.scenario }, 4: S.rf[o] ? { kind: 'rf', obj: o, what: 'pred', scen: 'Baseline' } : { kind: 'index', obj: o, scen: 'Baseline' }, 5: { kind: 'types', scen: S.scenario === 'Baseline' ? 'SSP5-8.5' : S.scenario } }[n];
+  const def = { 1: null, 2: null, 3: { kind: 'class', obj: o, scen: S.scenario }, 4: S.rf[o] ? { kind: 'rf', obj: o, what: 'pred', scen: 'Baseline' } : { kind: 'index', obj: o, scen: 'Baseline' }, 5: { kind: 'types', scen: S.scenario === 'Baseline' ? 'SSP5-8.5' : S.scenario }, 6: { kind: 'hotspot' } }[n];
   if (n === 2 && S.mode.kind !== 'index') S.mode = { kind: 'index', obj: o, scen: 'Baseline' };
   if (def && !(n === 3 && ['index', 'class', 'diffref', 'change', 'transition'].includes(S.mode.kind)) && !(n === 5 && ['types', 'emerging', 'persist', 'transition', 'change'].includes(S.mode.kind))) S.mode = def;
   if (n === 5 && S.scenario === 'Baseline') S.scenario = 'SSP5-8.5';
@@ -196,11 +242,31 @@ export async function refreshMap() {
       legend = { title: 'Predictor space', kind: 'cat', items: [{ color: '#D9803F', label: 'Novel (extrapolation)' }, { color: '#C9D6DF', label: 'Analogue (within training range)' }] };
     }
     credit += 'Random Forest surrogate trained in this browser session';
+  } else if (m.kind === 'hotspot') {
+    const H = hotspots(); if (!H) return;
+    const f = H.focus, stops = RAMPS[f === 'prod' ? 'hsProd' : f === 'deg' ? 'hsDeg' : 'hsInt'], C = rampLUT(stops), X = rampLUT(RAMPS.hsCtx);
+    const v = H.val, hot = H.hot, cx = H.ctx, lo = H.lo, t0 = H.hmin, t1 = H.hmax, PRE = packHex('#8E9EAB');
+    col = (i) => { const x = v[i]; if (x !== x) return NODATA_PX;
+      if (hot[i]) { let t = (x - t0) / (t1 - t0 || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; return C[(t * 255) | 0]; }
+      if (cx && cx[i]) return PRE;
+      let t = (x - lo) / (t0 - lo || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; return X[(t * 255) | 0]; };
+    const st = H.st, scenTxt = st.kind === 'persist' ? 'Baseline · SSP1-2.6 · SSP5-8.5' : st.kind === 'emerg' ? `${st.scen} vs Baseline` : st.scen;
+    title = st.kind === 'persist' || st.kind === 'emerg' ? `${HS.HS_SHORT[st.kind]} ${HS.HS_FOCUS[f].toLowerCase()} hotspots` : HS.HS_KINDS[f];
+    sub = `${scenTxt} · ${HS.HS_THR[st.thr]} · ${st.basis === 'scen' ? 'scenario-specific ranking' : 'fixed baseline threshold'} · potential research priority areas`;
+    const unit = f === 'int' ? 'joint percentile' : 'MCDA index';
+    legend = { title: f === 'int' ? 'Joint percentile (lower of both objectives)' : `${HS.HS_FOCUS[f]} MCDA index (hotspot cells)`, kind: 'heat', stops, ctx: RAMPS.hsCtx, lo, thr: t0, hi: t1, d: f === 'int' ? 0 : 3,
+      extra: cx ? [{ color: '#8E9EAB', label: 'Hotspot already at baseline' }] : [], note: `Actual ${unit} values, 1 km cells, no smoothing. Grey = below threshold.` };
+    credit += 'Research prioritisation from the current GIS–MCDA results';
   }
+  A_buffers(m);
   if (!col || tok !== paintToken) return;
   map.paint(col, sel);
   setTitle(title, sub, legend, credit);
   updatePoints();
+}
+function A_buffers(m) {       // LTE buffers (EPSG:3035 radius in grid units) only in the research prioritisation stage
+  const H = m.kind === 'hotspot' ? hotspots() : null;
+  map.buffers = H && S.hs.buffer > 0 ? { r: S.hs.buffer * 1000 / D.grid.res } : null;
 }
 function srcShort(k) { return ({ clim_base: 'Baseline climate (source unconfirmed)', clim_fut: 'WorldClim 2.1 CMIP6 (per manuscript)', dem: 'DEM: USGS', texture: 'Soil texture: BGR', soilprop: 'Soil properties: ESDAC', threat: 'Soil threats: ESDAC', gdd: 'Agroclimatic indicators: C3S', road: 'Road distance (processed in GIS)', hist: 'Historical 2024 output (superseded)' }[k] || ''); }
 let LEG = null;
@@ -209,9 +275,11 @@ function setTitle(title, sub, legend, credit) {
   document.getElementById('mapTitle').innerHTML = `<b>${esc(title)}</b>${cn ? ` · ${esc(cn)}` : ''}<div class="sub">${esc(sub)}</div>`;
   LEG = legend; LEG.title2 = title; LEG.sub = sub; LEG.credit = credit;
   const L = document.getElementById('legend');
-  if (legend.kind === 'ramp') L.innerHTML = `<h4>${esc(legend.title)}</h4><div class="ramp" style="background:${rampCSS(legend.stops)}"></div><div class="rl"><span>${fmt(legend.lo, Math.abs(legend.hi - legend.lo) < 5 ? 2 : 0)}</span><span>${fmt(legend.hi, Math.abs(legend.hi - legend.lo) < 5 ? 2 : 0)}</span></div>${legend.note ? `<div class="muted" style="font-size:10px;margin-top:3px">${esc(legend.note)}</div>` : ''}`;
+  if (legend.kind === 'heat') L.innerHTML = `<h4>${esc(legend.title)}</h4><div class="heat"><div class="ramp" style="background:${rampCSS(legend.ctx)};width:30%"></div><div class="ramp" style="background:${rampCSS(legend.stops)};width:70%"></div></div><div class="rl heatl"><span>${fmt(legend.lo, legend.d)}</span><span style="position:absolute;left:30%;transform:translateX(-50%)">▲ ${fmt(legend.thr, legend.d)}</span><span>${fmt(legend.hi, legend.d)}</span></div>` + (legend.extra || []).map(i => `<div class="it"><span class="sw" style="background:${i.color}"></span>${esc(i.label)}</div>`).join('') + `<div class="muted" style="font-size:10px;margin-top:3px">${esc(legend.note)}</div>`;
+  else if (legend.kind === 'ramp') L.innerHTML = `<h4>${esc(legend.title)}</h4><div class="ramp" style="background:${rampCSS(legend.stops)}"></div><div class="rl"><span>${fmt(legend.lo, Math.abs(legend.hi - legend.lo) < 5 ? 2 : 0)}</span><span>${fmt(legend.hi, Math.abs(legend.hi - legend.lo) < 5 ? 2 : 0)}</span></div>${legend.note ? `<div class="muted" style="font-size:10px;margin-top:3px">${esc(legend.note)}</div>` : ''}`;
   else L.innerHTML = `<h4>${esc(legend.title)}</h4>` + legend.items.map(i => `<div class="it"><span class="sw" style="background:${i.color}"></span>${esc(i.label)}</div>`).join('');
-  L.innerHTML += `<div class="it" style="margin-top:4px"><span class="sw" style="background:#fff;border:1.5px solid #243F52;border-radius:50%"></span><span class="muted">LTE location (500 m values)</span></div>`;
+  L.innerHTML += S.mode.kind === 'hotspot' ? `<div class="it" style="margin-top:4px"><span class="sw" style="background:#243F52;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #243F52"></span><span class="muted">LTE associated with a hotspot</span></div><div class="it"><span class="sw" style="background:#fff;border:1.5px solid #5F7381;border-radius:50%"></span><span class="muted">Other LTE${S.hs.buffer ? ` · ○ ${S.hs.buffer} km buffer (EPSG:3035)` : ''}</span></div>`
+    : `<div class="it" style="margin-top:4px"><span class="sw" style="background:#fff;border:1.5px solid #243F52;border-radius:50%"></span><span class="muted">LTE location (500 m values)</span></div>`;
   document.getElementById('mapCredit').textContent = credit + ' · Boundaries: project borders + Natural Earth';
   const sb = map.scale(); document.getElementById('scalebar').innerHTML = `${sb.label}<div class="bar" style="width:${sb.px}px"></div>`;
 }
@@ -221,6 +289,16 @@ export function updatePoints() {
   if (!S.lte) return;
   const m = S.mode, F = S.lteFilter;
   const pts = [];
+  if (m.kind === 'hotspot') {
+    const H = hotspots(); if (!H) return;
+    for (const e of S.lte) {
+      const a = H.lte.per.get(e.r.id); if (!a) continue;
+      if (S.hs.lte === 'assoc' && !a.within) continue;
+      if (S.country && e.r.ccode !== S.country && S.hs.lte === 'assoc') continue;
+      pts.push({ x: e.r.x, y: e.r.y, color: a.within ? '#243F52' : 'rgba(255,255,255,.9)', stroke: a.within ? '#fff' : '#5F7381', e, assoc: a.within });
+    }
+    map.setPoints(pts); return;
+  }
   for (const e of S.lte) {
     if (F && !F(e)) continue;
     let color = '#243F52', stroke = '#fff';
@@ -338,6 +416,8 @@ export function configJSON() {
     application: 'SuitLTE-AI', version: D.man.version, created: new Date().toISOString(), data: D.man.built_from, analytical_grid: D.grid.method,
     note: 'Membership parameters in original units. Baseline temperature corrected by -1.0 degC. Index = sum of normalised weights x memberships.',
     objective: S.objective, configurations: c,
+    stakeholder_profiles: { status: D.sh?.status || 'illustrative', values: S.profiles, modified: Object.fromEntries(M.OBJECTIVES.map(o => [o, Object.keys(S.profiles?.[o] || {}).filter(g => profileModified(o, g))])) },
+    research_prioritisation: { ...S.hs, interpretation: 'Potential research priority areas from the current MCDA; buffers are visual/geographical aids that do not modify MCDA scores.' },
     rf: Object.fromEntries(Object.entries(S.rf).filter(([, v]) => v).map(([o, r]) => [o, { params: r.params, predictors: r.predictors, cv: r.cv, importance: r.importance, transfer: Object.fromEntries(Object.entries(r.transfer).map(([s, t]) => [s, { r2_all: t.all.r2, r2_novel: t.novel?.r2 ?? null, r2_analogue: t.analogue.r2, novel_share_pct: t.novelShare }])), up_to_date: !rfStale(o) }])),
   };
 }
@@ -348,6 +428,8 @@ export function loadConfig(js) {
     for (const f of cfg.factors) { const g = c.factors.find(x => x.id === f.id); f.on = !!g; if (g) Object.assign(f, { w: g.weight, shape: g.shape, a: g.a, b: g.b, c: g.c, d: g.d }); }
     cfg.preset = c.preset || 'custom'; cfg._presetLock = true; S.cfg[o] = cfg; configChanged(o, 'loading a configuration');
   }
+  if (js.stakeholder_profiles?.values) mergeProfiles(js.stakeholder_profiles.values);
+  if (js.research_prioritisation) { const { interpretation, ...h } = js.research_prioritisation; Object.assign(S.hs, h); }
   if (js.objective) setObjective(js.objective);
 }
 // provenance statement carried by every export (CSV header lines, GeoTIFF ImageDescription)
@@ -356,7 +438,7 @@ export function provenance(what) {
   return [`SuitLTE-AI ${D.man.version} - ${what} - exported ${new Date().toISOString()}`,
     `Analytical grid: ${D.grid.method} (EPSG:3035). Configuration: ${cfg}.`,
     `Derived from ${D.man.built_from}; environmental data remain the property of their providers (see Data & credits / docs/DATA_AND_LICENCES.md). Redistribution permissions unconfirmed.`,
-    'Scientific concept and development: Cenk Dönmez. Subject to applicable institutional ownership and intellectual property requirements.'];
+    `Application: SuitLTE-AI ${COPYRIGHT}. Scientific concept and development: Cenk Dönmez. Subject to applicable institutional ownership and intellectual property requirements. No software licence assigned.`];
 }
 const csvHead = (what) => provenance(what).map(l => '# ' + l).join('\n') + '\n';
 export function statisticsCSV() {
@@ -421,6 +503,7 @@ export function currentValues() {      // values of the current map mode (for Ge
   if (m.kind === 'class') return { v: S.res[m.obj].cls[m.scen], f: false, name: `${m.obj}_${M.SCODE[m.scen]}_class` };
   if (m.kind === 'types') return { v: S.types[m.scen], f: false, name: `types_${M.SCODE[m.scen]}` };
   if (m.kind === 'persist') return { v: M.persistence(S.res[m.obj]), f: false, name: `${m.obj}_persistence` };
+  if (m.kind === 'hotspot') { const H = hotspots(), v = new Float32Array(D.n); for (let i = 0; i < D.n; i++) v[i] = H.hot[i] ? H.val[i] : NaN; return { v, f: true, name: `hotspot_${H.st.kind}_${H.focus}_${H.st.thr}_${H.st.kind === 'persist' ? 'all' : M.SCODE[H.st.scen]}_${H.st.basis}` }; }
   if (m.kind === 'rf' && m.what === 'pred') return { v: S.rf[m.obj].pred[m.scen], f: true, name: `${m.obj}_${M.SCODE[m.scen]}_rf_surrogate` };
   return null;
 }
@@ -434,9 +517,14 @@ export function mapPNG() {
   x.fillStyle = '#243F52'; x.font = '700 30px -apple-system,Segoe UI,Arial'; x.fillText(LEG.title2 + (S.country ? ' · ' + countryInfo(S.country).NAME : ''), 20, 44);
   x.fillStyle = '#4A5A66'; x.font = '18px -apple-system,Segoe UI,Arial'; x.fillText(LEG.sub, 20, 68);
   // legend
-  let ly = H - 80 - (LEG.kind === 'cat' ? LEG.items.length * 24 + 34 : 74); x.fillStyle = 'rgba(255,255,255,.95)'; x.fillRect(34, ly - 6, 430, (H - 80) - ly - 8);
+  let ly = H - 80 - (LEG.kind === 'cat' ? LEG.items.length * 24 + 34 : LEG.kind === 'heat' ? 74 + (LEG.extra?.length || 0) * 24 : 74); x.fillStyle = 'rgba(255,255,255,.95)'; x.fillRect(34, ly - 6, 430, (H - 80) - ly - 8);
   x.fillStyle = '#1E2B35'; x.font = '600 16px -apple-system,Segoe UI,Arial'; x.fillText(LEG.title, 44, ly + 16); ly += 28;
-  if (LEG.kind === 'ramp') { const g = x.createLinearGradient(44, 0, 404, 0); LEG.stops.forEach((s, i) => g.addColorStop(i / (LEG.stops.length - 1), s)); x.fillStyle = g; x.fillRect(44, ly, 360, 16); x.fillStyle = '#4A5A66'; x.font = '14px -apple-system,Arial'; x.fillText(fmt(LEG.lo, 2), 44, ly + 34); x.textAlign = 'right'; x.fillText(fmt(LEG.hi, 2), 404, ly + 34); x.textAlign = 'left'; }
+  if (LEG.kind === 'heat') {
+    const gc = x.createLinearGradient(44, 0, 152, 0); LEG.ctx.forEach((s, i) => gc.addColorStop(i / (LEG.ctx.length - 1), s)); x.fillStyle = gc; x.fillRect(44, ly, 108, 16);
+    const gh = x.createLinearGradient(152, 0, 404, 0); LEG.stops.forEach((s, i) => gh.addColorStop(i / (LEG.stops.length - 1), s)); x.fillStyle = gh; x.fillRect(152, ly, 252, 16);
+    x.fillStyle = '#4A5A66'; x.font = '14px -apple-system,Arial'; x.fillText(fmt(LEG.lo, LEG.d), 44, ly + 34); x.textAlign = 'center'; x.fillText('▲ ' + fmt(LEG.thr, LEG.d), 152, ly + 34); x.textAlign = 'right'; x.fillText(fmt(LEG.hi, LEG.d), 404, ly + 34); x.textAlign = 'left';
+    let ey = ly + 50; for (const it of LEG.extra || []) { x.fillStyle = it.color; x.fillRect(44, ey, 16, 16); x.fillStyle = '#1E2B35'; x.fillText(it.label, 68, ey + 13); ey += 24; }
+  } else if (LEG.kind === 'ramp') { const g = x.createLinearGradient(44, 0, 404, 0); LEG.stops.forEach((s, i) => g.addColorStop(i / (LEG.stops.length - 1), s)); x.fillStyle = g; x.fillRect(44, ly, 360, 16); x.fillStyle = '#4A5A66'; x.font = '14px -apple-system,Arial'; x.fillText(fmt(LEG.lo, 2), 44, ly + 34); x.textAlign = 'right'; x.fillText(fmt(LEG.hi, 2), 404, ly + 34); x.textAlign = 'left'; }
   else for (const it of LEG.items) { x.fillStyle = it.color; x.fillRect(44, ly, 16, 16); x.fillStyle = '#1E2B35'; x.font = '14px -apple-system,Arial'; x.fillText(it.label, 68, ly + 13); ly += 24; }
   // scale bar + north arrow
   const mpp = D.grid.res / k, tgt = 200 * mpp, p = 10 ** Math.floor(Math.log10(tgt)), nice = [1, 2, 5, 10].map(m => m * p).filter(m => m <= tgt).pop(), px = nice / mpp;
@@ -445,6 +533,7 @@ export function mapPNG() {
   x.beginPath(); x.moveTo(W - 60, 100); x.lineTo(W - 70, 128); x.lineTo(W - 60, 122); x.lineTo(W - 50, 128); x.closePath(); x.fill(); x.fillText('N', W - 60, 146); x.textAlign = 'left';
   x.fillStyle = '#7D8A94'; x.font = '13px -apple-system,Arial';
   x.fillText(`${LEG.credit} · Boundaries: project borders + Natural Earth · ETRS89-LAEA (EPSG:3035)`, 20, H - 56);
-  x.fillText(`SuitLTE-AI · ${new Date().toISOString().slice(0, 10)} · Scientific concept and development: Cenk Dönmez · Data: data_study16122026_2.lpkx (see Data & credits)`, 20, H - 34);
+  x.fillText(`SuitLTE-AI · ${new Date().toISOString().slice(0, 10)} · Scientific concept and development: Cenk Dönmez · Application ${COPYRIGHT} · Environmental data: property of their providers (see Data & credits)`, 20, H - 34);
+  if (S.mode.kind === 'hotspot') { x.fillStyle = '#7D8A94'; x.fillText(`Potential research priority areas (not demonstrated demand or establishment suitability)${S.hs.buffer ? ` · LTE buffers ${S.hs.buffer} km, EPSG:3035, visual aid only` : ''}`, 20, H - 14); }
   return new Promise(r => c.toBlob(r, 'image/png'));
 }

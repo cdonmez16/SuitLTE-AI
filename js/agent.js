@@ -6,6 +6,7 @@ import * as M from './mcda.js';
 import * as A from './app.js';
 import { S } from './app.js';
 import { setLteFilter, exportItem } from './stages.js';
+import * as HS from './hotspots.js';
 import { fmt, esc, km2 } from './charts.js';
 
 const FACT = [
@@ -28,6 +29,7 @@ const HELP = [
   ['Use expert weights', 'apply the expert configuration'], ['Add clay as a criterion', 'extend the model'], ['Calculate my MCDA model', 'recalculate and show classes'],
   ['Train an RF surrogate', 'browser Random Forest'], ['Compare MCDA and RF', 'agreement and residuals'], ['Compare baseline and SSP5-8.5', 'types and transitions'],
   ['Identify emerging restoration environments', 'new type III areas'], ['Show relevant LTEs', 'experiments in high-relevance environments'], ['Focus on Spain', 'country context'],
+  ['Show integrated hotspots under SSP5-8.5 (top 10 %)', 'research prioritisation heatmap'], ['Show emerging degradation hotspots', 'future-only priority areas'], ['Set the LTE buffer to 50 km', 'EPSG:3035 buffers'], ['Use the farmers profile', 'illustrative stakeholder weights'],
   ['Switch to degradation', 'change objective'], ['Restore the reference model', 'reset (with confirmation)'], ['Export results', 'statistics, map and configuration'], ['Status', 'summary of the current analysis'],
 ];
 
@@ -38,7 +40,34 @@ function interpret(raw) {
   if (/^(status|summary|where am i)/.test(t)) return { calls: ['summary()'], run: summary };
   if (/(restore|reset).*(reference|default|original)/.test(t)) return { calls: ['resetReference()'], confirm: 'Restore the reference model (equal weights and reference membership functions) for both objectives?', run: () => { A.resetReference(); return 'Reference model restored. The MCDA is being recalculated; RF results trained on other configurations are now marked as outdated.'; } };
   if (/switch|change|use|set/.test(t) && /objective|^switch to|^use (production|degradation)/.test(t) && objIn(t)) return { calls: [`setObjective("${o}")`], run: () => { A.setObjective(o); return `Objective set to <b>${o}</b>.`; } };
-  if (/(go to|open|stage)\s*(\d)/.test(t)) { const n = +t.match(/(\d)/)[1]; if (n >= 1 && n <= 5) return { calls: [`setStage(${n})`], run: () => { A.setStage(n); return `Stage ${n} opened.`; } }; }
+  if (/(go to|open|stage)\s*(\d)/.test(t)) { const n = +t.match(/(\d)/)[1]; if (n >= 1 && n <= 6) return { calls: [`setStage(${n})`], run: () => { A.setStage(n); return `Stage ${n} opened.`; } }; }
+  // research prioritisation (hotspots) and LTE buffers
+  if (/hotspot|priorit|heat ?map/.test(t) || (/buffer/.test(t) && /\d+\s*km|off|no buffer/.test(t))) {
+    const p = {};
+    if (/hotspot|priorit|heat ?map/.test(t)) {
+      const focus = /integrat|both|combined|dual|joint/.test(t) ? 'int' : /degrad|restor/.test(t) ? 'deg' : /product/.test(t) ? 'prod' : null;
+      if (/persist|robust|all scenarios/.test(t)) Object.assign(p, { kind: 'persist', focus: focus || S.hs.focus });
+      else if (/emerg|new\b|future/.test(t)) Object.assign(p, { kind: 'emerg', focus: focus || S.hs.focus });
+      else p.kind = focus || (['persist', 'emerg'].includes(S.hs.kind) ? S.hs.kind : S.hs.kind || 'prod');
+      if (sc) p.scen = sc; if (p.kind === 'emerg' && (p.scen || S.hs.scen) === 'Baseline') p.scen = 'SSP5-8.5';
+      const tp = t.match(/top\s*(5|10|20)\b/); if (tp) p.thr = 'top' + tp[1]; else if (/class(es)?\s*4/.test(t)) p.thr = 'cls45';
+      if (/scenario[- ]specific|own distribution|within (the )?scenario/.test(t)) p.basis = 'scen'; else if (/fixed|baseline threshold/.test(t)) p.basis = 'fixed';
+      if (/only|associated|near|relevant lte/.test(t) && /lte|experiment/.test(t)) p.lte = 'assoc'; else if (/all lte/.test(t)) p.lte = 'all';
+    }
+    const b = t.match(/(\d+)\s*km/); if (b && /buffer|km/.test(t)) { const v = +b[1]; if (HS.BUFFERS.includes(v)) p.buffer = v; else return { calls: [], run: () => 'Buffer radii available: Off, 10, 25 and 50 km.' }; }
+    if (/buffer.*\boff\b|no buffer/.test(t)) p.buffer = 0;
+    return { calls: ['setStage(6)', `setHotspot(${JSON.stringify(p)})`], run: () => {
+      A.setStage(6); A.setHotspot(p); const H = A.hotspots(), L = HS.lteCounts(H), st = H.st;
+      return `${esc(HS.HS_KINDS[st.kind])}${st.kind === 'persist' || st.kind === 'emerg' ? ` (${HS.HS_FOCUS[H.focus].toLowerCase()})` : ''}, ${st.kind === 'persist' ? 'all three scenarios' : st.scen}, ${HS.HS_THR[st.thr]} (${st.basis === 'scen' ? 'scenario-specific ranking' : 'fixed baseline threshold'}): <b>${km2(H.area)}</b> (${fmt(H.pct, 1)} % of the domain). LTEs: ${L.cellRecords} records / ${L.cellSites} locations in hotspot cells${st.buffer ? `, ${L.bufRecords} / ${L.bufSites} with a hotspot within ${st.buffer} km (EPSG:3035)` : ''}. These are potential research priority areas, not demonstrated demand or establishment suitability.`; } };
+  }
+  // participatory expert review (illustrative stakeholder profiles)
+  const shm = t.match(/farmer|lte holder|holder|soil scientist|climate expert/);
+  if (shm && /profile|weight|perspective|view|use|apply/.test(t)) {
+    const g = /farmer/.test(shm[0]) ? 'farmers' : /holder/.test(shm[0]) ? 'lte_holders' : /soil/.test(shm[0]) ? 'soil_scientists' : 'climate_experts';
+    const P = S.profiles[o][g];
+    return { calls: [`applyStakeholder("${o}", "${g}")`, `recompute("${o}")`], confirm: `Apply the <b>illustrative ${esc(A.shLabel(g))} profile</b> to the ${o} model (${Object.entries(P).filter(([k]) => !k.startsWith('+')).map(([k, v]) => `${esc(M.shortLabel(k))} ${v}`).join(', ')}; normalised automatically)? This is a workshop profile, not empirically elicited expert weights.`,
+      run: () => { A.applyStakeholder(o, g); A.setStage(2); return `${esc(A.shLabel(g))} profile applied to the ${o} model: ${Object.entries(M.normWeights(S.cfg[o])).map(([k, v]) => `${esc(M.shortLabel(k))} ${fmt(100 * v, 1)} %`).join(', ')}. The MCDA is recalculated; RF results and hotspots are updated or marked outdated.`; } };
+  }
   // weights
   let m;
   if ((m = t.match(/(increase|raise|boost|strengthen|more|decrease|reduce|lower|weaken|less)\b.*?(importance|weight|influence)?/)) && factorIn(t) && /(importance|weight|influence|increase|decrease|reduce|raise|boost|lower)/.test(t)) {

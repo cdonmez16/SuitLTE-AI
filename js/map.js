@@ -10,7 +10,7 @@ export class MapView {
     this.raster = document.createElement('canvas'); this.raster.width = D.grid.width; this.raster.height = D.grid.height;
     this.img = this.raster.getContext('2d').createImageData(D.grid.width, D.grid.height);
     this.u32 = new Uint32Array(this.img.data.buffer);
-    this.showLTE = true; this.showBorders = true; this.points = []; this.hiPoint = null;
+    this.showLTE = true; this.showBorders = true; this.points = []; this.hiPoint = null; this.buffers = null;
     this.onClick = () => {}; this.onHover = () => {}; this.onView = () => {};
     this.buildPaths(); this.events(); this.resize(); this.fit();
     new ResizeObserver(() => { this.resize(); this.render(); }).observe(el);
@@ -86,6 +86,12 @@ export class MapView {
       ctx.strokeStyle = 'rgba(120,135,145,.55)'; ctx.lineWidth = 0.7 / v.k; ctx.stroke(this.context);
       this.hatch.setTransform?.(new DOMMatrix([1 / v.k, 0, 0, 1 / v.k, 0, 0])); ctx.fillStyle = this.hatch; ctx.fill(this.nm);
       ctx.strokeStyle = 'rgba(36,63,82,.75)'; ctx.lineWidth = 0.8 / v.k; ctx.stroke(this.study); ctx.stroke(this.nm);
+    }
+    if (this.showLTE && this.buffers && this.buffers.r > 0) {   // transparent LTE buffers: true radius in EPSG:3035 grid units
+      const r = this.buffers.r, a = new Path2D(), o = new Path2D();
+      for (const p of this.points) { const P = p.assoc ? a : o; P.moveTo(p.gx + r, p.gy); P.arc(p.gx, p.gy, r, 0, 6.2832); }
+      ctx.fillStyle = 'rgba(36,63,82,.07)'; ctx.fill(a); ctx.fillStyle = 'rgba(36,63,82,.035)'; ctx.fill(o);
+      ctx.lineWidth = 0.9 / v.k; ctx.strokeStyle = 'rgba(36,63,82,.55)'; ctx.stroke(a); ctx.strokeStyle = 'rgba(95,115,129,.35)'; ctx.stroke(o);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.showBorders && v.k > 0.28) {

@@ -2,7 +2,7 @@
 // All values are original environmental values from data_study16122026_2.lpkx (see app/data/manifest.json).
 
 export const D = { man: null, grid: null, n: 0, cellPix: null, cellRow: null, cellCol: null, country: null,
-  layers: new Map(), meta: new Map(), lte: null, countries: null, hill: null, base: 'data/' };
+  layers: new Map(), meta: new Map(), lte: null, countries: null, hill: null, base: 'data/', refs: null, sh: null };
 
 async function bytes(url) {
   const r = await fetch(url);
@@ -35,6 +35,9 @@ export async function loadCore(onStep = () => {}) {
   onStep('Reading boundaries and LTE locations');
   const [c, l] = await Promise.all([fetch(D.base + 'countries.json').then(r => r.json()), fetch(D.base + 'lte.json').then(r => r.json())]);
   D.countries = c; D.lte = l;
+  // central editable configuration: dataset references and illustrative stakeholder profiles (config/*.json)
+  const opt = (u) => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  [D.refs, D.sh] = await Promise.all([opt('config/references.json'), opt('config/stakeholder_profiles.json')]);
   D.hill = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = D.base + 'hillshade.png'; });
 }
 
