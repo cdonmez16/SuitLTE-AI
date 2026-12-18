@@ -2,7 +2,7 @@
 
 **Application authorship.** Scientific concept and development: Cenk Dönmez. The SuitLTE-AI code (HTML, CSS,
 JavaScript, Python pipeline) was written for this project; it contains no third-party code or libraries in the
-browser. A licence for the code has not been chosen yet.
+browser. © 2026 Cenk Dönmez (application). A licence for the code has not been chosen yet.
 
 **Data ownership.** All environmental data remain the property of their providers. The application ships
 1 km derivatives (resampled, quantised) of the layers in `data_study16122026_2.lpkx`. Source statements below are
@@ -25,6 +25,15 @@ taken from the manuscript (Table 1) and the Layer Package; nothing has been adde
 | Expert weights | Expert pairwise comparisons and the recovered expert weight vector (supplied material) | AHP convention unresolved |
 
 Full references are those of the manuscript reference list; they are not repeated or extended here.
+
+**Reference catalogue.** `config/references.json` is the central, editable catalogue shown in *Data & credits* and behind the
+layer information buttons. It combines the author's dataset reference table (original resolutions: DEM 15 m, USGS Data Hub;
+soil texture 250 m, BGR 2014; road distance 100 m, processed in GIS; climate variables 1 km, "W, C and DWD"; LTE metadata,
+BonaRes LTE Overview Map, https://tools.bonares.de/lte/; soil properties 1 km, ESDAC; agroclimatic indicators 5 km, CCCS 2020;
+land cover 100 m, CORINE 2018; soil WRB 1 km, ESDAC; European crop map, JRC, d'Andrimont et al. 2021) with the statements above.
+Open points flagged there for verification: expansion and per-layer assignment of the climate abbreviations W, C and DWD;
+original resolution of the European crop map; exact DEM product; underlying road data; provider of the biomass layer;
+licences of all datasets (none documented in the supplied material).
 
 ## Permissions – status: **not confirmed**
 
