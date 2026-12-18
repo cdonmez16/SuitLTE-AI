@@ -1,0 +1,26 @@
+{
+  "title": "Participatory expert review — stakeholder profiles",
+  "status": "ILLUSTRATIVE stakeholder profiles for participatory workshops. They are NOT empirically elicited expert weights.",
+  "scale": { "min": 1, "max": 10, "meaning": "relative importance; weights are normalised to sum to 1 before the MCDA" },
+  "groups": [
+    { "id": "farmers", "label": "Farmers" },
+    { "id": "lte_holders", "label": "LTE holders" },
+    { "id": "soil_scientists", "label": "Soil scientists" },
+    { "id": "climate_experts", "label": "Climate experts" }
+  ],
+  "profiles": {
+    "Production": {
+      "farmers":         { "T": 7,  "P": 9,  "soildepth": 10, "sand": 6,  "slope": 5, "elevation": 3 },
+      "lte_holders":     { "T": 7,  "P": 7,  "soildepth": 9,  "sand": 8,  "slope": 7, "elevation": 5 },
+      "soil_scientists": { "T": 5,  "P": 6,  "soildepth": 10, "sand": 10, "slope": 8, "elevation": 4 },
+      "climate_experts": { "T": 10, "P": 10, "soildepth": 5,  "sand": 4,  "slope": 5, "elevation": 7 }
+    },
+    "Degradation": {
+      "farmers":         { "T": 6,  "P": 9,  "erosion": 8,  "salinity": 6, "compaction": 9 },
+      "lte_holders":     { "T": 7,  "P": 7,  "erosion": 8,  "salinity": 7, "compaction": 8 },
+      "soil_scientists": { "T": 5,  "P": 6,  "erosion": 10, "salinity": 9, "compaction": 10 },
+      "climate_experts": { "T": 10, "P": 10, "erosion": 8,  "salinity": 6, "compaction": 6 }
+    }
+  },
+  "additional_factors": "No stakeholder preferences are defined for additional criteria. Users must set an explicit weight; until then an added criterion is held out of a stakeholder configuration (weight 0)."
+}

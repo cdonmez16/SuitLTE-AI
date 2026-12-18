@@ -1,0 +1,122 @@
+{
+  "title": "SuitLTE-AI dataset reference catalogue",
+  "edit_note": "Central, editable reference configuration. Entries combine the dataset reference table supplied by the author with the existing verified statements of the manifest/manuscript. Nothing has been added from outside sources. Items in 'verify' need confirmation by the author.",
+  "application_resolution": "1 km analytical grid, ETRS89-LAEA (EPSG:3035); nearest-neighbour derivative of the 500 m package raster (see DATA_INVENTORY.md)",
+  "licence_default": "Not documented in the supplied material — to be confirmed with the provider before publication.",
+  "copyright_default": "Data remain the property of the provider; not owned by the SuitLTE-AI author.",
+  "datasets": [
+    {
+      "id": "dem", "dataset": "DEM — elevation and slope",
+      "layers": ["elevation", "slope"], "also": "Hillshade (display only)",
+      "original_resolution": "15 m", "provider": "USGS Data Hub",
+      "references": ["USGS Data Hub (as given in the supplied reference table)"],
+      "basis": "supplied reference table; manuscript Table 1",
+      "verify": ["Exact DEM product and version not named in the supplied material.", "Licence / terms of use not documented."]
+    },
+    {
+      "id": "texture", "dataset": "Soil texture (sand, clay, silt)",
+      "layers": ["sand", "clay", "silt"],
+      "original_resolution": "250 m", "provider": "BGR",
+      "references": ["BGR (2014)"],
+      "basis": "supplied reference table; manuscript Table 1",
+      "verify": ["Licence and permission to redistribute derivatives not documented."]
+    },
+    {
+      "id": "road", "dataset": "Road and logistics distance",
+      "layers": ["road_dist"],
+      "original_resolution": "100 m", "application_resolution": "1 km (package raster 1 km)", "provider": "Processed in GIS (study workflow)",
+      "references": ["Processed in GIS (supplied reference table; manuscript)"],
+      "basis": "supplied reference table",
+      "verify": ["Underlying road dataset and its licence not documented.", "Supplied table states 100 m; the Layer Package raster is 1 km."]
+    },
+    {
+      "id": "clim_base", "dataset": "Climate variables — baseline (temperature, precipitation, PET)",
+      "layers": ["airt_pre", "prec_yr_pre", "etp"],
+      "original_resolution": "1 km", "provider": "W, C and DWD (abbreviations as indicated in the supplied table)",
+      "references": ["Gridded product labelled '2020' in the Layer Package (temperature from kelvin; precipitation = mean daily rate × 365)"],
+      "basis": "supplied reference table; Layer Package",
+      "verify": ["The abbreviations W, C and DWD are reproduced as supplied. Their expansion and their assignment to individual layers are NOT verified and are not taken as established provenance.", "Baseline product and period unconfirmed (manuscript checklist item 1).", "Consistency of baseline and future precipitation unresolved."]
+    },
+    {
+      "id": "clim_fut", "dataset": "Climate variables — future scenarios (2081–2100)",
+      "layers": ["airt_ssp126", "airt_ssp585", "prec_yr_ssp126", "prec_yr_ssp585"],
+      "original_resolution": "1 km", "provider": "W, C and DWD (abbreviations as indicated in the supplied table); manuscript: WorldClim 2.1 CMIP6, 30 arc-s",
+      "references": ["Fick and Hijmans (2017)", "Eyring et al. (2016)"],
+      "basis": "manuscript (existing verified statement); supplied reference table",
+      "verify": ["The abbreviations W, C and DWD are reproduced as supplied; their assignment to the future layers is not verified.", "GCM ensemble of future temperature unconfirmed."]
+    },
+    {
+      "id": "lte", "dataset": "LTE metadata (long-term field experiments)",
+      "layers": [], "also": "LTE locations and attributes (lte.json; layer TE_final_130125_sui_Indicator)",
+      "original_resolution": "Data table", "application_resolution": "Point records; values read at 500 m", "provider": "BonaRes LTE Overview Map",
+      "url": "https://tools.bonares.de/lte/",
+      "references": ["BonaRes LTE Overview Map, https://tools.bonares.de/lte/"],
+      "basis": "supplied reference table; manuscript",
+      "verify": ["Permission to publish experiment names, coordinates and attributes not confirmed."]
+    },
+    {
+      "id": "soilprop", "dataset": "Soil properties",
+      "layers": ["soildepth", "organic", "Bulk_density", "sat_wc", "wc_fc", "biomas"],
+      "original_resolution": "1 km", "provider": "ESDAC",
+      "references": ["Orgiazzi et al. (2016)", "Tóth and Hermann (2015)", "Ballabio et al. (2019)"],
+      "basis": "supplied reference table; manuscript Table 1",
+      "verify": ["Biomass / NPP (biomas) is grouped with ESDAC soil properties in the existing metadata — confirm its provider.", "Unit of water content at field capacity (wc_fc) not documented.", "Redistribution of derivatives not confirmed."]
+    },
+    {
+      "id": "threat", "dataset": "Soil threats (erosion, salinisation, compaction)",
+      "layers": ["erosion", "salinity", "compaction"],
+      "original_resolution": "1 km", "provider": "ESDAC",
+      "references": ["Orgiazzi et al. (2016)", "Prăvălie et al. (2024)"],
+      "basis": "existing verified statement (manifest / manuscript); not in the supplied reference table",
+      "verify": ["Redistribution of derivatives not confirmed."]
+    },
+    {
+      "id": "gdd", "dataset": "Agroclimatic indicators (growing degree days)",
+      "layers": ["gdd2020", "gdd45_2080", "gdd85_2080"],
+      "original_resolution": "5 km", "provider": "CCCS",
+      "references": ["CCCS (2020)"],
+      "basis": "supplied reference table; manuscript Table 1",
+      "verify": ["Scenario labels of the 2080 layers ('45', '85') unconfirmed (shown as descriptive only)."]
+    },
+    {
+      "id": "landcover", "dataset": "Land cover and land use",
+      "layers": [], "also": "Agricultural analysis domain (domain mask)",
+      "original_resolution": "100 m", "provider": "CORINE Land Cover",
+      "references": ["CORINE Land Cover (2018)"],
+      "basis": "supplied reference table; manuscript",
+      "verify": ["Licence and permission for the derived domain mask not documented."]
+    },
+    {
+      "id": "wrb", "dataset": "Soil WRB",
+      "layers": [], "also": "Not included as an application layer",
+      "original_resolution": "1 km", "provider": "ESDAC",
+      "references": ["ESDAC (as given in the supplied reference table)"],
+      "basis": "supplied reference table",
+      "verify": ["Bibliographic reference not given in the supplied table."]
+    },
+    {
+      "id": "cropmap", "dataset": "European crop map",
+      "layers": [], "also": "Not included as an application layer",
+      "original_resolution": null, "provider": "Joint Research Centre",
+      "references": ["d’Andrimont et al. (2021)"],
+      "basis": "supplied reference table",
+      "verify": ["Original resolution not stated in the supplied metadata — to be verified."]
+    },
+    {
+      "id": "hist", "dataset": "Historical suitability outputs (2024, superseded)",
+      "layers": ["orig_prod_pre", "orig_deg_pre"],
+      "original_resolution": "500 m (Layer Package)", "provider": "Original 2024 study outputs in the Layer Package",
+      "references": ["Supplied Layer Package data_study16122026_2.lpkx"],
+      "basis": "existing statement (manifest)",
+      "verify": ["Shown for comparison only; publication status of the unpublished study unconfirmed."]
+    },
+    {
+      "id": "boundaries", "dataset": "Country boundaries",
+      "layers": [], "also": "Map boundaries and country statistics",
+      "original_resolution": "Vector", "application_resolution": "Simplified at 1 km for display", "provider": "Project layer EUborders5; Natural Earth 1:110m (from the Layer Package)",
+      "references": ["EUborders5 (origin not documented in the package)", "Natural Earth 1:110m"],
+      "basis": "existing statement (manifest)",
+      "verify": ["Origin of EUborders5 and terms of use to be confirmed."]
+    }
+  ]
+}
