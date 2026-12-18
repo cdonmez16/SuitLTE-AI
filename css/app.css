@@ -236,3 +236,29 @@ ul.flags li{font-size:11px!important;color:#7A5020!important}
 .stg .t b{font-size:12px}
 .hs6 .row>label{width:74px}
 .hs6 .pill{padding:3px 8px}
+
+/* Readability refinement — header and analytical workflow only */
+body{grid-template-rows:auto auto minmax(0,1fr) 26px}
+.hdr{min-height:80px;padding:8px 14px 8px 12px;gap:14px}
+.brand{flex:1 1 420px;gap:12px}
+.brand img{width:44px;height:44px;flex:none}
+.wm{font-size:27px;line-height:1.12}
+.wm-row{gap:7px}
+.about-i{width:25px;height:25px}
+.about-i svg{width:19px;height:19px}
+.tag{display:block;font-size:13px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip}
+.brand-author{display:block;margin-top:3px;color:#E0EFE7;font-size:12.5px;font-weight:650;line-height:1.2;letter-spacing:.1px}
+.hdr-mid,.hdr-act{flex:none}
+.ribbon{min-height:62px;overflow-x:auto;overflow-y:hidden}
+.stg{min-width:177px;padding:8px 9px;gap:7px}
+.stg .n{width:29px;height:29px;font-size:14px}
+.stg .t b{font-size:15px;line-height:1.2;white-space:normal;overflow:visible;text-overflow:clip}
+.stg .t span{display:block;font-size:12.5px;line-height:1.25;color:var(--ink-2);white-space:normal;overflow:visible;text-overflow:clip;margin-top:3px}
+.stg .dot{width:6px;height:6px}
+@media (max-width:1180px){
+  .hdr{flex-wrap:wrap;gap:8px 12px}
+  .brand{flex:1 1 100%}
+  .hdr-mid{margin-left:0;flex-wrap:wrap}
+  .hdr-act{margin-left:auto;flex-wrap:wrap}
+  .stg{min-width:195px}
+}
