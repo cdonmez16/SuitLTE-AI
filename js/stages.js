@@ -66,8 +66,7 @@ function stage1() {
   const groups = {}; for (const L of D.man.layers) (groups[L.group] ||= []).push(L);
   const sites = new Set(D.lte.records.map(r => r.site_id)).size;
   let h = `<div class="sec">${g('Explore the original environmental rasters of the Layer Package on the agricultural domain. Choose the research objective in the header; criteria used by the current model are marked <span class="badge m">in model</span>. Click a map cell to inspect all values.')}
-    <div class="row"><label>Objective</label><div class="pills">${M.OBJECTIVES.map(x => pill(o === x, `data-obj="${x}"`, x)).join('')}</div></div>${countrySelect()}
-    <div class="meta">Criteria: ${M.activeFactors(S.cfg[o]).map(f => M.shortLabel(f.id)).join(' · ')}</div></div>`;
+    <div class="row"><label>Objective</label><div class="pills">${M.OBJECTIVES.map(x => pill(o === x, `data-obj="${x}"`, x)).join('')}</div></div>${countrySelect()}</div>`;
   h += `<div class="sec"><h3>Environmental layers <span class="r muted">${D.man.layers.filter(L => L.role !== 'historical').length} environmental + ${D.man.layers.filter(L => L.role === 'historical').length} historical</span></h3>`;
   for (const [gname, Ls] of Object.entries(groups)) {
     h += `<div class="grp">${gname}</div>`;
